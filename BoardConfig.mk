@@ -73,7 +73,7 @@ BOARD_AVB_ENABLE := true
 # Verified Boot / Anti-rollback
 PLATFORM_SECURITY_PATCH := 2099-12-31
 VENDOR_SECURITY_PATCH := 2099-12-31
-PLATFORM_VERSION := 15
+PLATFORM_VERSION := 12
 
 # TWRP Configuration (Stage 1 MVP: boot, display, touch, ADB, MTP, backup/flash)
 TW_THEME := portrait_hdpi

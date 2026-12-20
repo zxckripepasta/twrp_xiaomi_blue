@@ -26,6 +26,6 @@ PRODUCT_COPY_FILES += \
 PRODUCT_SOONG_NAMESPACES += \
     $(LOCAL_PATH)
 
-# Shipping / VNDK API levels (from stock prop.default)
-PRODUCT_SHIPPING_API_LEVEL := 34
+# Shipping / VNDK API levels (capped to 32 for twrp-12.1; stock ro.board.api_level=30)
+PRODUCT_SHIPPING_API_LEVEL := 30
 PRODUCT_TARGET_VNDK_VERSION := 30
