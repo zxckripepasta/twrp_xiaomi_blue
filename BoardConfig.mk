@@ -107,5 +107,6 @@ TW_INCLUDE_CRYPTO := false
 TW_INCLUDE_CRYPTO_FBE := false
 TW_INCLUDE_FBE_METADATA_DECRYPT := false
 
-# Allow missing vendor/prebuilt dependencies in minimal TWRP manifest
+# Allow missing vendor/prebuilt dependencies and prebuilt .ko modules in recovery/root
 ALLOW_MISSING_DEPENDENCIES := true
+BUILD_BROKEN_ELF_PREBUILT_PRODUCT_COPY_FILES := true

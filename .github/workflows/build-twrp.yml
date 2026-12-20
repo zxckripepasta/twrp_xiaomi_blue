@@ -85,12 +85,21 @@ jobs:
           LC_ALL: C
         run: |
           cd "$GITHUB_WORKSPACE/twrp"
+          set -o pipefail
           source build/envsetup.sh
           lunch twrp_blue-eng
           echo "BUILDING_RECOVERY_IMAGE=$(get_build_var BUILDING_RECOVERY_IMAGE)"
-          mka -j"$(nproc --all)" out/target/product/blue/ramdisk-recovery.img
+          mka -j"$(nproc --all)" out/target/product/blue/ramdisk-recovery.img 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
           echo "=== Output files ==="
           ls -lh out/target/product/blue/*ramdisk* || true
+
+      - name: Show error summary on failure
+        if: failure()
+        run: |
+          if [ -f "$GITHUB_WORKSPACE/build.log" ]; then
+            echo "=== Error tail ==="
+            tail -n 60 "$GITHUB_WORKSPACE/build.log"
+          fi
 
       - name: Convert recovery ramdisk to LZ4 legacy (for vendor_boot v4)
         run: |
