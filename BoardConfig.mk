@@ -16,6 +16,9 @@ TARGET_BOARD_PLATFORM := mt6765
 
 # Kernel / Boot image header v4 (ramdisk-only build; kernel & DTB stay untouched
 # in boot_a and stock vendor_boot_a Fragment[0] + Fragment[2]!)
+BOARD_KERNEL_IMAGE_NAME := Image.gz
+TARGET_FORCE_PREBUILT_KERNEL := true
+TARGET_PREBUILT_KERNEL := $(DEVICE_PATH)/prebuilt/kernel
 BOARD_BOOT_HEADER_VERSION := 4
 BOARD_VENDOR_BOOT_HEADER_VERSION := 4
 BOARD_PAGE_SIZE := 4096
