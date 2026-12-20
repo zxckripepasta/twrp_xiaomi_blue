@@ -1,12 +1,13 @@
 DEVICE_PATH := device/xiaomi/blue
 
-# Architecture (stock vendor & recovery are 100% 32-bit ARM ELF32;
+# Architecture (stock vendor & recovery are 100% 32-bit ARM ELF32 with 64-bit binder = arm32_binder64;
 # GKI 2.0 kernel 6.6.58 runs 64-bit EL1 with 32-bit EL0 userspace)
 TARGET_ARCH := arm
 TARGET_ARCH_VARIANT := armv7-a-neon
 TARGET_CPU_ABI := armeabi-v7a
 TARGET_CPU_ABI2 := armeabi
 TARGET_CPU_VARIANT := generic
+TARGET_USES_64_BIT_BINDER := true
 
 # Bootloader / Platform
 TARGET_BOOTLOADER_BOARD_NAME := blue
