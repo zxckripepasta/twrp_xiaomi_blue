@@ -1,0 +1,7 @@
+*.img
+*.raw
+*.cpio
+*.cpio.lz4
+__pycache__/
+*.pyc
+out/

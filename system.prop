@@ -1,0 +1,13 @@
+# Xiaomi Redmi A3 (blue) recovery props
+ro.product.board=blue
+ro.board.platform=mt6765
+ro.hardware.hwcomposer=mtk_common
+ro.sf.lcd_density=320
+ro.recovery.usb.vid=18D1
+ro.recovery.usb.adb.pid=D001
+ro.recovery.usb.fastboot.pid=4EE0
+ro.boot.dynamic_partitions=true
+ro.virtual_ab.enabled=true
+ro.virtual_ab.compression.enabled=true
+ro.virtual_ab.userspace.snapshots.enabled=true
+ro.crypto.volume.filenames_mode=aes-256-cts

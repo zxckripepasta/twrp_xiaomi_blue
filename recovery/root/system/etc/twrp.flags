@@ -1,0 +1,30 @@
+# TWRP extra partition flags for Xiaomi Redmi A3 (blue)
+# NOTE: lk / preloader / seccfg are intentionally NOT listed as flashable/wipeable for safety!
+
+# mount point   fstype  device                                      device2                     flags
+/boot           emmc    /dev/block/by-name/boot                                                 flags=display="Boot";slotselect;backup=1;flashimg=1
+/vendor_boot    emmc    /dev/block/by-name/vendor_boot                                          flags=display="Vendor Boot (TWRP+Magisk)";slotselect;backup=1;flashimg=1
+/dtbo           emmc    /dev/block/by-name/dtbo                                                 flags=display="DTBO";slotselect;backup=1;flashimg=1
+/vbmeta         emmc    /dev/block/by-name/vbmeta                                               flags=display="VBMeta";slotselect;backup=1;flashimg=1
+/vbmeta_system  emmc    /dev/block/by-name/vbmeta_system                                        flags=display="VBMeta System";slotselect;backup=1;flashimg=1
+/vbmeta_vendor  emmc    /dev/block/by-name/vbmeta_vendor                                        flags=display="VBMeta Vendor";slotselect;backup=1;flashimg=1
+/super_image    emmc    /dev/block/by-name/super                                                flags=display="Super (Raw)";backup=1;flashimg=1
+
+/metadata       ext4    /dev/block/by-name/md_udc                                               flags=display="Metadata (md_udc)";backup=1
+/persist        ext4    /dev/block/by-name/persist                                              flags=display="Persist";backup=1
+/persist_image  emmc    /dev/block/by-name/persist                                              flags=display="Persist (Raw)";backup=1;flashimg=1
+
+# Calibration / IMEI backups (backup only - never wipe!)
+/nvcfg          ext4    /dev/block/by-name/nvcfg                                                flags=display="NVcfg";backup=1;subpartitionof=/nvram
+/nvdata         ext4    /dev/block/by-name/nvdata                                               flags=display="NVdata";backup=1;subpartitionof=/nvram
+/protect_f      ext4    /dev/block/by-name/protect1                                             flags=display="Protect1";backup=1;subpartitionof=/nvram
+/protect_s      ext4    /dev/block/by-name/protect2                                             flags=display="Protect2";backup=1;subpartitionof=/nvram
+/nvram          emmc    /dev/block/by-name/nvram                                                flags=display="NVRAM";backup=1
+/proinfo        emmc    /dev/block/by-name/proinfo                                              flags=display="Proinfo";backup=1
+
+/logo           emmc    /dev/block/by-name/logo                                                 flags=display="Logo";slotselect;backup=1
+/md1img         emmc    /dev/block/by-name/md1img                                               flags=display="Modem (md1img)";slotselect;backup=1
+
+# Removable storage
+/external_sd    vfat    /dev/block/mmcblk1p1                        /dev/block/mmcblk1          flags=display="MicroSD";storage;wipeingui;removable
+/usb_otg        vfat    /dev/block/sda1                             /dev/block/sda              flags=display="USB-OTG";storage;wipeingui;removable

@@ -1,0 +1,125 @@
+name: Build TWRP for Xiaomi Redmi A3 (blue)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    name: Build twrp-12.1 (arm / ramdisk-recovery)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+
+    steps:
+      - name: Maximize free disk space
+        run: |
+          echo "=== Disk before cleanup ==="
+          df -h
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /usr/local/lib/android
+          sudo rm -rf /opt/ghc
+          sudo rm -rf /opt/hostedtoolcache/CodeQL
+          sudo rm -rf /usr/local/share/boost
+          sudo rm -rf /usr/local/share/chromium
+          sudo rm -rf /usr/local/.ghcup
+          sudo rm -rf /usr/local/share/powershell
+          sudo apt-get clean
+          sudo docker image prune --all --force || true
+          echo "=== Disk after cleanup ==="
+          df -h
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache curl flex g++-multilib gcc-multilib \
+            git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev \
+            lib32z1-dev libelf-dev liblz4-tool libncurses5 libncurses5-dev \
+            libsdl1.2-dev libssl-dev libxml2 libxml2-utils lz4 lzop pngcrush \
+            python3 python-is-python3 rsync schedtool squashfs-tools xsltproc \
+            zip zlib1g-dev unzip cpio gzip
+          git lfs install
+
+      - name: Install repo tool
+        run: |
+          mkdir -p "$HOME/bin"
+          curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/bin/repo"
+          chmod a+x "$HOME/bin/repo"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Configure git identity for repo
+        run: |
+          git config --global user.name "twrp-builder"
+          git config --global user.email "builder@localhost"
+          git config --global color.ui false
+
+      - name: Checkout device tree
+        uses: actions/checkout@v4
+        with:
+          path: dt_blue
+
+      - name: Sync TWRP 12.1 minimal manifest
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/twrp"
+          cd "$GITHUB_WORKSPACE/twrp"
+          repo init --depth=1 \
+            -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git \
+            -b twrp-12.1
+          repo sync -c -j"$(nproc --all)" --force-sync --no-clone-bundle --no-tags
+          df -h
+
+      - name: Place device tree in source tree
+        run: |
+          DEST="$GITHUB_WORKSPACE/twrp/device/xiaomi/blue"
+          rm -rf "$DEST"
+          mkdir -p "$DEST"
+          rsync -a --exclude='.git' --exclude='.github' "$GITHUB_WORKSPACE/dt_blue/" "$DEST/"
+          ls -la "$DEST"
+          ls -la "$DEST/recovery/root/lib/modules"
+          ls -la "$DEST/recovery/root/vendor/firmware"
+
+      - name: Build TWRP recovery ramdisk
+        env:
+          ALLOW_MISSING_DEPENDENCIES: "true"
+          LC_ALL: C
+        run: |
+          cd "$GITHUB_WORKSPACE/twrp"
+          source build/envsetup.sh
+          lunch twrp_blue-eng
+          mka -j"$(nproc --all)" out/target/product/blue/ramdisk-recovery.img
+          echo "=== Output files ==="
+          ls -lh out/target/product/blue/ramdisk-recovery.* || true
+
+      - name: Convert recovery ramdisk to LZ4 legacy (for vendor_boot v4)
+        run: |
+          cd "$GITHUB_WORKSPACE/twrp/out/target/product/blue"
+          mkdir -p "$GITHUB_WORKSPACE/artifacts"
+          SRC="ramdisk-recovery.img"
+          FILE_INFO="$(file "$SRC")"
+          echo "Detected: $FILE_INFO"
+          if echo "$FILE_INFO" | grep -qi "cpio"; then
+            cp "$SRC" "$GITHUB_WORKSPACE/artifacts/ramdisk-recovery.cpio"
+          elif echo "$FILE_INFO" | grep -qi "gzip"; then
+            gzip -dc "$SRC" > "$GITHUB_WORKSPACE/artifacts/ramdisk-recovery.cpio"
+          elif echo "$FILE_INFO" | grep -qi "LZ4"; then
+            lz4 -dc "$SRC" > "$GITHUB_WORKSPACE/artifacts/ramdisk-recovery.cpio"
+          else
+            echo "Unknown compression format, copying raw file too"
+            cp "$SRC" "$GITHUB_WORKSPACE/artifacts/ramdisk-recovery.raw"
+            exit 1
+          fi
+          lz4 -l -9 -f \
+            "$GITHUB_WORKSPACE/artifacts/ramdisk-recovery.cpio" \
+            "$GITHUB_WORKSPACE/artifacts/ramdisk-recovery.cpio.lz4"
+          # Verify LZ4 legacy magic: 02 21 4c 18
+          python3 -c "d=open('$GITHUB_WORKSPACE/artifacts/ramdisk-recovery.cpio.lz4','rb').read(4); print('LZ4 magic:', d.hex()); assert d==b'\x02\x21\x4c\x18'"
+          ls -lh "$GITHUB_WORKSPACE/artifacts"
+          sha256sum "$GITHUB_WORKSPACE/artifacts"/* > "$GITHUB_WORKSPACE/artifacts/SHA256SUMS.txt"
+
+      - name: Upload TWRP ramdisk artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: twrp-blue-ramdisk-recovery
+          path: artifacts/
+          retention-days: 14
