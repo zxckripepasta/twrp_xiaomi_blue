@@ -15,7 +15,6 @@ TARGET_BOARD_PLATFORM := mt6765
 
 # Kernel / Boot image header v4 (ramdisk-only build; kernel & DTB stay untouched
 # in boot_a and stock vendor_boot_a Fragment[0] + Fragment[2]!)
-TARGET_NO_KERNEL := true
 BOARD_BOOT_HEADER_VERSION := 4
 BOARD_VENDOR_BOOT_HEADER_VERSION := 4
 BOARD_PAGE_SIZE := 4096
@@ -62,7 +61,6 @@ BOARD_HAS_LARGE_FILESYSTEM := true
 TARGET_RECOVERY_PIXEL_FORMAT := RGBX_8888
 TARGET_RECOVERY_FSTAB := $(DEVICE_PATH)/recovery.fstab
 TARGET_USES_MKE2FS := true
-BOARD_USES_VENDOR_BOOT := true
 BOARD_EXCLUDE_KERNEL_FROM_RECOVERY_IMAGE := true
 
 # A/B / Virtual A/B
