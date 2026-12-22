@@ -96,6 +96,9 @@ TW_NO_SCREEN_BLANK := true
 TW_BRIGHTNESS_PATH := "/sys/class/leds/lcd-backlight/brightness"
 TW_MAX_BRIGHTNESS := 2047
 TW_DEFAULT_BRIGHTNESS := 1024
+TW_Y_OFFSET := 64
+TW_H_OFFSET := -64
+TW_CUSTOM_CPU_TEMP_PATH := "/sys/class/thermal/thermal_zone6/temp"
 
 # Logging for easy bringup debugging
 TWRP_INCLUDE_LOGCAT := true

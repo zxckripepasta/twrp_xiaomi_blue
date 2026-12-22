@@ -1,42 +1,45 @@
 # Xiaomi Redmi A3 (blue) recovery init script
-# Base: stock A15 V816.0.10.0.VGRMIXM init.recovery.mt6765.rc + touchscreen module loading
+# Verified working on Android 15 GKI 2.0 kernel 6.6.58 (V816.0.10.0.VGRMIXM)
+# with Magisk 31.1 preserved in vendor_boot_a Fragment[2].
 
 on init
     setprop sys.usb.configfs 1
     setprop sys.usb.controller "musb-hdrc"
     setprop sys.usb.ffs.aio_compat 1
-    setprop sys.usb.mtp.device_type 3
-
-    # Ensure backlight is turned on to readable brightness (max=2047)
-    write /sys/class/leds/lcd-backlight/brightness 1024
-
-    # Load touchscreen drivers from recovery ramdisk
-    # (drm/panel/spi/charger deps are already loaded by vendor_boot Fragment[0] modules.load.recovery)
-    insmod /lib/modules/lct_tp.ko
-    insmod /lib/modules/mt6357-accdet.ko
-    # Active IC on this unit (FocalTech FT8057P on spi3.0, firmware in /vendor/firmware/focaltech_ts_fw_BOE.bin)
-    insmod /lib/modules/ft8057p_spi.ko
-    # Fallback ICs for other Redmi A3 panel batches (harmless if hardware is absent)
-    insmod /lib/modules/nt36525_spi.ko
-    insmod /lib/modules/icnl9916_spi.ko
 
 on fs
-    wait /dev/block/platform/bootdevice 5
-    symlink /dev/block/platform/bootdevice /dev/block/bootdevice
-
-    # USB CDP/SDP mode for MediaTek MUSB
-    write /sys/class/udc/musb-hdrc/device/cmode 2
-
-    # Start ADB early for debugging
-    setprop sys.usb.config adb
-    start adbd
+    # On this device /dev/block/platform/bootdevice is absent; wait for by-name/super directly
+    wait /dev/block/by-name/super 5
 
 on post-fs
     # A/B preloader symlinks (safe read/link only)
-    symlink /dev/block/mmcblk0boot0 /dev/block/platform/bootdevice/by-name/preloader_a
-    symlink /dev/block/mmcblk0boot1 /dev/block/platform/bootdevice/by-name/preloader_b
     symlink /dev/block/mmcblk0boot0 /dev/block/by-name/preloader_a
     symlink /dev/block/mmcblk0boot1 /dev/block/by-name/preloader_b
 
 on boot
+    # Readable backlight (max=2047)
     write /sys/class/leds/lcd-backlight/brightness 1024
+
+    # Start ADB first so recovery shell is guaranteed even before module/UI init
+    setprop sys.usb.config adb
+    start adbd
+
+    # Load touchscreen drivers from recovery ramdisk (drm/panel/spi deps come from Fragment[0])
+    insmod /lib/modules/lct_tp.ko
+    insmod /lib/modules/mt6357-accdet.ko
+    # Active IC on this unit (FocalTech FT8057P on spi3.0, fw: /vendor/firmware/focaltech_ts_fw_BOE.bin)
+    insmod /lib/modules/ft8057p_spi.ko
+
+    # Start TWRP UI after input device (/dev/input/event2 = fts_ts) is ready
+    start recovery
+
+# Keep ADB alive when TWRP switches sys.usb.config to mtp,adb (MTP gadget not wired yet)
+on property:sys.usb.config=mtp,adb
+    start adbd
+
+on property:sys.usb.config=mtp,adb && property:sys.usb.ffs.ready=1 && property:sys.usb.configfs=1
+    write /config/usb_gadget/g1/idProduct 0xD001
+    write /config/usb_gadget/g1/configs/b.1/strings/0x409/configuration "adb"
+    symlink /config/usb_gadget/g1/functions/ffs.adb /config/usb_gadget/g1/configs/b.1/f1
+    write /config/usb_gadget/g1/UDC ${sys.usb.controller}
+    setprop sys.usb.state adb

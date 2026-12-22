@@ -79,6 +79,41 @@ jobs:
           ls -la "$DEST/recovery/root/lib/modules"
           ls -la "$DEST/recovery/root/vendor/firmware"
 
+      - name: Patch TWRP 12.1 for 32-bit userspace on 64-bit GKI 6.6 DRM and USB configfs
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          # 1. Critical fix: DRM_IOCTL_MODE_MAP_DUMB returns a 64-bit offset on 64-bit GKI 6.6;
+          #    32-bit arm userspace mmap() truncates off_t and fails with "mmap() failed".
+          drm = Path("$GITHUB_WORKSPACE/twrp/bootable/recovery/minuitwrp/graphics_drm.cpp".replace("$GITHUB_WORKSPACE", __import__("os").environ["GITHUB_WORKSPACE"]))
+          txt = drm.read_text()
+          if "mmap64(" not in txt and "mmap(" in txt:
+              new_txt = txt.replace("mmap(", "mmap64(")
+              drm.write_text(new_txt)
+              print("Patched mmap -> mmap64 in", drm)
+          else:
+              print("mmap64 already present or mmap missing in", drm)
+
+          # 2. Match stock A15 recovery init.rc: configfs=1, 32-bit LD_LIBRARY_PATH, MaxPower 0x384,
+          #    user root on adbd, defer adbd start to init.recovery.mt6765.rc on boot, avoid none stopping adbd.
+          rc = Path(__import__("os").environ["GITHUB_WORKSPACE"]) / "twrp/bootable/recovery/etc/init.rc"
+          if rc.exists():
+              r = rc.read_text()
+              r = r.replace("export LD_LIBRARY_PATH /system/lib64:/vendor/lib64/hw", "export LD_LIBRARY_PATH /system/lib:/vendor/lib/hw")
+              r = r.replace("setprop sys.usb.configfs 0", "setprop sys.usb.configfs 1")
+              r = r.replace("on property:service.adb.root=1\n    restart adbd", "# restart adbd race disabled")
+              r = r.replace("on fs && property:ro.debuggable=1\n    setprop sys.usb.config adb", "# deferred to init.recovery.mt6765.rc on boot")
+              r = r.replace(
+                  "    mkdir /config/usb_gadget/g1/configs/b.1 0777 shell shell\n",
+                  "    mkdir /config/usb_gadget/g1/configs/b.1 0777 shell shell\n    write /config/usb_gadget/g1/configs/b.1/MaxPower 0x384\n",
+              )
+              r = r.replace("    mkdir /dev/usb-ffs 0770 shell shell", "    mkdir /dev/usb-ffs 0775 shell shell")
+              rc.write_text(r)
+              print("Patched", rc)
+          else:
+              print("WARNING: init.rc not found at", rc)
+          PY
+
       - name: Build TWRP recovery ramdisk
         env:
           ALLOW_MISSING_DEPENDENCIES: "true"
