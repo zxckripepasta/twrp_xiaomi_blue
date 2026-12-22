@@ -153,7 +153,10 @@ jobs:
                   '    rm /config/usb_gadget/g1/configs/b.1/f1\n'
                   '    setprop sys.usb.state ${sys.usb.config}\n',
                   'on property:sys.usb.config=none && property:sys.usb.configfs=1\n'
+                  '    write /config/usb_gadget/g1/UDC "none"\n'
                   '    stop fastbootd\n'
+                  '    rm /config/usb_gadget/g1/configs/b.1/f1\n'
+                  '    rm /config/usb_gadget/g1/configs/b.1/f2\n'
                   '    setprop sys.usb.state ${sys.usb.config}\n',
               )
               rc.write_text(r)

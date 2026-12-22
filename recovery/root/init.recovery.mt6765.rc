@@ -37,16 +37,9 @@ on boot
     # Start TWRP UI after input device (/dev/input/event2 = fts_ts) and health HAL are ready
     start recovery
 
-# Keep ADB alive when TWRP switches to mtp,adb before ffs.mtp signals ready
+# Start adbd when switching to mtp,adb (no competing UDC fallback trigger — avoids fighting ffs.mtp!)
 on property:sys.usb.config=mtp,adb
     start adbd
-
-on property:sys.usb.config=mtp,adb && property:sys.usb.ffs.ready=1 && property:sys.usb.configfs=1
-    write /config/usb_gadget/g1/idProduct 0xD001
-    write /config/usb_gadget/g1/configs/b.1/strings/0x409/configuration "adb"
-    symlink /config/usb_gadget/g1/functions/ffs.adb /config/usb_gadget/g1/configs/b.1/f1
-    write /config/usb_gadget/g1/UDC ${sys.usb.controller}
-    setprop sys.usb.state adb
 
 # Full MTP+ADB (0x2717:0xFF48) once both ffs.mtp and ffs.adb report ready
 on property:sys.usb.config=mtp,adb && property:sys.usb.ffs.ready=1 && property:sys.usb.ffs.mtp.ready=1 && property:sys.usb.configfs=1
