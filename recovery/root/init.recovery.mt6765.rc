@@ -6,6 +6,7 @@ on init
     setprop sys.usb.configfs 1
     setprop sys.usb.controller "musb-hdrc"
     setprop sys.usb.ffs.aio_compat 1
+    setprop sys.usb.mtp.device_type 3
 
 on fs
     # On this device /dev/block/platform/bootdevice is absent; wait for by-name/super directly
@@ -24,16 +25,19 @@ on boot
     setprop sys.usb.config adb
     start adbd
 
+    # Real battery percentage & charging status (requires vendor/etc/vintf/manifest.xml)
+    start health-hal-2-1
+
     # Load touchscreen drivers from recovery ramdisk (drm/panel/spi deps come from Fragment[0])
     insmod /lib/modules/lct_tp.ko
     insmod /lib/modules/mt6357-accdet.ko
     # Active IC on this unit (FocalTech FT8057P on spi3.0, fw: /vendor/firmware/focaltech_ts_fw_BOE.bin)
     insmod /lib/modules/ft8057p_spi.ko
 
-    # Start TWRP UI after input device (/dev/input/event2 = fts_ts) is ready
+    # Start TWRP UI after input device (/dev/input/event2 = fts_ts) and health HAL are ready
     start recovery
 
-# Keep ADB alive when TWRP switches sys.usb.config to mtp,adb (MTP gadget not wired yet)
+# Keep ADB alive when TWRP switches to mtp,adb before ffs.mtp signals ready
 on property:sys.usb.config=mtp,adb
     start adbd
 
@@ -43,3 +47,30 @@ on property:sys.usb.config=mtp,adb && property:sys.usb.ffs.ready=1 && property:s
     symlink /config/usb_gadget/g1/functions/ffs.adb /config/usb_gadget/g1/configs/b.1/f1
     write /config/usb_gadget/g1/UDC ${sys.usb.controller}
     setprop sys.usb.state adb
+
+# Full MTP+ADB (0x2717:0xFF48) once both ffs.mtp and ffs.adb report ready
+on property:sys.usb.config=mtp,adb && property:sys.usb.ffs.ready=1 && property:sys.usb.ffs.mtp.ready=1 && property:sys.usb.configfs=1
+    write /config/usb_gadget/g1/UDC "none"
+    rm /config/usb_gadget/g1/configs/b.1/f1
+    rm /config/usb_gadget/g1/configs/b.1/f2
+    write /config/usb_gadget/g1/idVendor 0x2717
+    write /config/usb_gadget/g1/idProduct 0xFF48
+    write /config/usb_gadget/g1/os_desc/use 1
+    write /config/usb_gadget/g1/configs/b.1/strings/0x409/configuration "mtp_adb"
+    symlink /config/usb_gadget/g1/functions/ffs.mtp /config/usb_gadget/g1/configs/b.1/f1
+    symlink /config/usb_gadget/g1/functions/ffs.adb /config/usb_gadget/g1/configs/b.1/f2
+    write /config/usb_gadget/g1/UDC ${sys.usb.controller}
+    setprop sys.usb.state mtp,adb
+
+# MTP-only (0x2717:0xFF40)
+on property:sys.usb.config=mtp && property:sys.usb.ffs.mtp.ready=1 && property:sys.usb.configfs=1
+    write /config/usb_gadget/g1/UDC "none"
+    rm /config/usb_gadget/g1/configs/b.1/f1
+    rm /config/usb_gadget/g1/configs/b.1/f2
+    write /config/usb_gadget/g1/idVendor 0x2717
+    write /config/usb_gadget/g1/idProduct 0xFF40
+    write /config/usb_gadget/g1/os_desc/use 1
+    write /config/usb_gadget/g1/configs/b.1/strings/0x409/configuration "mtp"
+    symlink /config/usb_gadget/g1/functions/ffs.mtp /config/usb_gadget/g1/configs/b.1/f1
+    write /config/usb_gadget/g1/UDC ${sys.usb.controller}
+    setprop sys.usb.state mtp
