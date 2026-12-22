@@ -82,21 +82,26 @@ jobs:
       - name: Patch TWRP 12.1 for 32-bit userspace on 64-bit GKI 6.6 DRM and USB configfs
         run: |
           python3 - <<'PY'
+          import os, re
           from pathlib import Path
+          ws = Path(os.environ["GITHUB_WORKSPACE"])
+
           # 1. Critical fix: DRM_IOCTL_MODE_MAP_DUMB returns a 64-bit offset on 64-bit GKI 6.6;
           #    32-bit arm userspace mmap() truncates off_t and fails with "mmap() failed".
-          drm = Path("$GITHUB_WORKSPACE/twrp/bootable/recovery/minuitwrp/graphics_drm.cpp".replace("$GITHUB_WORKSPACE", __import__("os").environ["GITHUB_WORKSPACE"]))
+          drm = ws / "twrp/bootable/recovery/minuitwrp/graphics_drm.cpp"
           txt = drm.read_text()
-          if "mmap64(" not in txt and "mmap(" in txt:
-              new_txt = txt.replace("mmap(", "mmap64(")
+          new_txt, count = re.subn(r"\bmmap\s*\(", "mmap64(", txt)
+          # Restore literal log string if matched
+          new_txt = new_txt.replace('"mmap64() failed"', '"mmap() failed"')
+          if count:
               drm.write_text(new_txt)
-              print("Patched mmap -> mmap64 in", drm)
+              print(f"Patched {count} mmap( call(s) -> mmap64( in {drm}")
           else:
-              print("mmap64 already present or mmap missing in", drm)
+              print("No mmap( call matched in", drm)
 
           # 2. Match stock A15 recovery init.rc: configfs=1, 32-bit LD_LIBRARY_PATH, MaxPower 0x384,
           #    user root on adbd, defer adbd start to init.recovery.mt6765.rc on boot, avoid none stopping adbd.
-          rc = Path(__import__("os").environ["GITHUB_WORKSPACE"]) / "twrp/bootable/recovery/etc/init.rc"
+          rc = ws / "twrp/bootable/recovery/etc/init.rc"
           if rc.exists():
               r = rc.read_text()
               r = r.replace("export LD_LIBRARY_PATH /system/lib64:/vendor/lib64/hw", "export LD_LIBRARY_PATH /system/lib:/vendor/lib/hw")
@@ -108,6 +113,29 @@ jobs:
                   "    mkdir /config/usb_gadget/g1/configs/b.1 0777 shell shell\n    write /config/usb_gadget/g1/configs/b.1/MaxPower 0x384\n",
               )
               r = r.replace("    mkdir /dev/usb-ffs 0770 shell shell", "    mkdir /dev/usb-ffs 0775 shell shell")
+              r = r.replace(
+                  "service adbd /system/bin/adbd --root_seclabel=u:r:su:s0 --device_banner=recovery\n"
+                  "    disabled\n"
+                  "    socket adbd stream 660 system system\n"
+                  "    seclabel u:r:adbd:s0\n",
+                  "service adbd /system/bin/adbd --root_seclabel=u:r:su:s0 --device_banner=recovery\n"
+                  "    disabled\n"
+                  "    socket adbd stream 660 system system\n"
+                  "    seclabel u:r:adbd:s0\n"
+                  "    user root\n",
+              )
+              r = r.replace(
+                  'on property:sys.usb.config=none && property:sys.usb.configfs=1\n'
+                  '    write /config/usb_gadget/g1/UDC "none"\n'
+                  '    stop adbd\n'
+                  '    stop fastbootd\n'
+                  '    setprop sys.usb.ffs.ready 0\n'
+                  '    rm /config/usb_gadget/g1/configs/b.1/f1\n'
+                  '    setprop sys.usb.state ${sys.usb.config}\n',
+                  'on property:sys.usb.config=none && property:sys.usb.configfs=1\n'
+                  '    stop fastbootd\n'
+                  '    setprop sys.usb.state ${sys.usb.config}\n',
+              )
               rc.write_text(r)
               print("Patched", rc)
           else:

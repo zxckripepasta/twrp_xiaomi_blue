@@ -8,9 +8,9 @@ Fragment[2] (init_boot / Magisk 31.1!), DTB, and bootconfig BYTE-FOR-BYTE intact
 
 Usage:
   python tools/repack_vendor_boot.py \
-      --base "C:\\Папка\\UnlockBootloader\\magisk_vendor_a15_patched.img" \
+      --base "path/to/your_vendor_boot.img" \
       --recovery-lz4 ramdisk-recovery.cpio.lz4 \
-      --out "vendor_boot_twrp_test.img"
+      --out "vendor_boot_twrp.img"
 """
 
 import argparse
